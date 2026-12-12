@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Hunter — Profile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">JH</div>
+      <div>
+        <h1>Job Hunter</h1>
+        <p>AI internship & summer job tracker</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/">Dashboard</a>
+      <a href="/profile" class="active">Profile</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>Your Profile & Preferences</h2>
+        <p>Upload your resume once. Set your targets and dealbreakers. The discovery engine uses this for every scan.</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <a class="btn btn-ghost" href="/">Back to Dashboard</a>
+        <button class="btn btn-primary" onclick="saveProfile()" id="saveBtn">Save Profile</button>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Resume</h3>
+          <div class="panel-sub">Upload a PDF or DOCX. We extract text and parse it into a structured profile (LLM-powered when configured, heuristic fallback otherwise).</div>
+        </div>
+        <div id="resumeMeta" class="muted" style="font-size:12px;"></div>
+      </div>
+      <div class="panel-body">
+        <div class="upload-zone" id="dropZone" onclick="document.getElementById('resumeFile').click()">
+          <div class="upload-icon">📄</div>
+          <h3>Drop your resume here, or click to upload</h3>
+          <p>Supports PDF, DOCX, TXT, MD. Max 10MB. Your parsed profile is saved to the local database.</p>
+          <input type="file" id="resumeFile" accept=".pdf,.docx,.txt,.md" style="display:none" onchange="uploadResume(this.files[0])" />
+        </div>
+        <div id="uploadStatus" class="muted" style="margin-top:10px; font-size:13px;"></div>
+
+        <div class="divider"></div>
+        <div class="resume-summary">
+          <div class="resume-block">
+            <h4>Parsed Profile (structured)</h4>
+            <pre id="parsedPreview">No resume parsed yet.</pre>
+          </div>
+          <div class="resume-block">
+            <h4>Resume Text Preview</h4>
+            <pre id="resumeTextPreview">No resume uploaded yet.</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Basic Info</h3>
+          <div class="panel-sub">Used for display and to personalize suggestions.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label for="fullName">Full name</label>
+            <input type="text" id="fullName" placeholder="Your name" />
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="you@example.com" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Job Preferences</h3>
+          <div class="panel-sub">Tell the engine what to look for. These are saved and used on every scan.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="targetTitles">Target roles / titles</label>
+            <div class="hint">Comma-separated. Example: Software Engineering Intern, Backend Intern, Data Science Intern</div>
+            <input type="text" id="targetTitles" placeholder="Software Engineering Intern, Product Management Intern" />
+          </div>
+
+          <div class="field">
+            <label for="targetSeason">Target season / year</label>
+            <input type="text" id="targetSeason" placeholder="Summer 2027" />
+          </div>
+          <div class="field">
+            <label for="workMode">Work mode</label>
+            <select id="workMode">
+              <option value="Remote/Hybrid/On-site">Remote / Hybrid / On-site (any)</option>
+              <option value="Remote">Remote only</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="On-site">On-site</option>
+              <option value="Remote/Hybrid">Remote or Hybrid</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="availabilityStart">Availability start</label>
+            <input type="text" id="availabilityStart" placeholder="e.g. May 2027" />
+          </div>
+          <div class="field">
+            <label for="availabilityEnd">Availability end</label>
+            <input type="text" id="availabilityEnd" placeholder="e.g. August 2027" />
+          </div>
+
+          <div class="field full">
+            <label for="preferredLocations">Preferred locations</label>
+            <div class="hint">Comma-separated. Include "Remote" if you want remote roles.</div>
+            <input type="text" id="preferredLocations" placeholder="Remote, New York, NY, San Francisco, CA" />
+          </div>
+
+          <div class="field">
+            <label for="minComp">Minimum compensation / hourly rate</label>
+            <input type="text" id="minComp" placeholder="e.g. $30/hr or $8000/mo" />
+          </div>
+          <div class="field">
+            <label for="visaSponsorship">Visa sponsorship required?</label>
+            <select id="visaSponsorship">
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label for="preferredKeywords">Preferred skills / keywords (boost scoring)</label>
+            <div class="hint">Comma-separated keywords you want to prioritize.</div>
+            <input type="text" id="preferredKeywords" placeholder="python, react, backend, machine learning" />
+          </div>
+
+          <div class="field full">
+            <label for="dealbreakers">Dealbreakers & ideal role notes</label>
+            <div class="hint">Free text. The scoring engine uses this to avoid bad matches.</div>
+            <textarea id="dealbreakers" placeholder="No unpaid roles. No senior/staff positions. Prefer product-focused teams..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Company Watchlist (ATS Boards)</h3>
+          <div class="panel-sub">Real public ATS boards the scanner pulls from. No API keys required. One per line: <code>source|slug|Display Name</code></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm btn-ghost" onclick="resetWatchlist()">Reset to defaults</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="field">
+          <label for="watchlist">Watchlist</label>
+          <div class="hint">Sources: <code>greenhouse</code>, <code>lever</code>, <code>ashby</code>. Example: <code>greenhouse|stripe|Stripe</code></div>
+          <textarea id="watchlist" style="min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Optional Aggregator Queries</h3>
+          <div class="panel-sub">Used only if you configure JSearch/Adzuna/SerpApi keys in <code>.env</code>. The app works without these.</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="aggregatorQueries">Search queries (comma-separated)</label>
+            <input type="text" id="aggregatorQueries" placeholder="software engineering intern summer 2027, data science intern summer 2027" />
+          </div>
+          <div class="field">
+            <label for="aggregatorLocation">Aggregator location</label>
+            <input type="text" id="aggregatorLocation" placeholder="United States" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:10px; margin: 10px 0 40px;">
+      <button class="btn btn-primary" onclick="saveProfile()" id="saveBtnBottom">Save Profile & Preferences</button>
+    </div>
+  </main>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    let profileData = null;
+
+    function toast(msg, type='') {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type || '');
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3500);
+    }
+
+    async function api(url, opts={}) {
+      const res = await fetch(url, { headers: {'Content-Type': 'application/json'}, ...opts });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || 'Request failed');
+      return data;
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function setIf(id, value) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = value ?? '';
+    }
+
+    function getVal(id) { return document.getElementById(id).value; }
+
+    function renderProfile(p) {
+      profileData = p;
+      setIf('fullName', p.full_name || p.resume?.name || '');
+      setIf('email', p.email || p.resume?.email || '');
+
+      const prefs = p.preferences || {};
+      setIf('targetTitles', (prefs.target_titles || []).join(', '));
+      setIf('targetSeason', prefs.target_season || '');
+      setIf('workMode', prefs.work_mode || 'Remote/Hybrid/On-site');
+      setIf('availabilityStart', prefs.availability_start || '');
+      setIf('availabilityEnd', prefs.availability_end || '');
+      setIf('preferredLocations', (prefs.preferred_locations || []).join(', '));
+      setIf('minComp', prefs.min_compensation || '');
+      setIf('visaSponsorship', prefs.visa_sponsorship_required ? 'yes' : 'no');
+      setIf('preferredKeywords', (prefs.preferred_keywords || []).join(', '));
+      setIf('dealbreakers', prefs.dealbreakers || '');
+      setIf('aggregatorQueries', (prefs.aggregator_queries || []).join(', '));
+      setIf('aggregatorLocation', prefs.aggregator_location || 'United States');
+
+      const wl = prefs.company_watchlist || [];
+      document.getElementById('watchlist').value = wl.map(w => `${w.source}|${w.slug}|${w.name}`).join('\n');
+
+      // resume
+      const resume = p.resume || {};
+      document.getElementById('parsedPreview').textContent = Object.keys(resume).length ? JSON.stringify(resume, null, 2) : 'No resume parsed yet.';
+      document.getElementById('resumeTextPreview').textContent = p.resume_text_preview ? (p.resume_text_preview + (p.resume_text_length > 500 ? '\n\n... (truncated preview)' : '')) : 'No resume uploaded yet.';
+      document.getElementById('resumeMeta').textContent = p.resume_filename ? `Saved: ${p.resume_filename} (${p.resume_text_length} chars) • Updated ${new Date(p.updated_at).toLocaleString()}` : 'No resume on file';
+    }
+
+    async function loadProfile() {
+      try {
+        const data = await api('/api/profile');
+        renderProfile(data);
+      } catch (e) {
+        toast('Could not load profile: ' + e.message, 'error');
+      }
+    }
+
+    async function saveProfile() {
+      const btn = document.getElementById('saveBtn');
+      const btn2 = document.getElementById('saveBtnBottom');
+      btn.disabled = true; btn2.disabled = true;
+      try {
+        const watchlist = document.getElementById('watchlist').value;
+        const prefs = {
+          target_titles: getVal('targetTitles'),
+          target_season: getVal('targetSeason'),
+          work_mode: getVal('workMode'),
+          availability_start: getVal('availabilityStart'),
+          availability_end: getVal('availabilityEnd'),
+          preferred_locations: getVal('preferredLocations'),
+          min_compensation: getVal('minComp'),
+          visa_sponsorship_required: getVal('visaSponsorship') === 'yes',
+          preferred_keywords: getVal('preferredKeywords'),
+          dealbreakers: getVal('dealbreakers'),
+          aggregator_queries: getVal('aggregatorQueries'),
+          aggregator_location: getVal('aggregatorLocation'),
+          company_watchlist: watchlist,
+        };
+        const payload = {
+          full_name: getVal('fullName'),
+          email: getVal('email'),
+          preferences: prefs,
+        };
+        const data = await api('/api/profile', { method: 'POST', body: JSON.stringify(payload) });
+        renderProfile(data.profile);
+        toast('Profile saved.', 'success');
+      } catch (e) {
+        toast(e.message, 'error');
+      } finally {
+        btn.disabled = false; btn2.disabled = false;
+      }
+    }
+
+    async function uploadResume(file) {
+      if (!file) return;
+      const status = document.getElementById('uploadStatus');
+      status.textContent = `Uploading and parsing "${file.name}"...`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/profile/resume', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        renderProfile(data.profile);
+        status.textContent = `Parsed successfully (${data.profile.resume?.parsed_by || 'ok'}).`;
+        toast('Resume uploaded and parsed.', 'success');
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+        toast(e.message, 'error');
+      }
+    }
+
+    // drag and drop
+    const dz = document.getElementById('dropZone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) uploadResume(file);
+    });
+
+    function resetWatchlist() {
+      const defaults = [
+        'greenhouse|airbnb|Airbnb',
+        'greenhouse|stripe|Stripe',
+        'greenhouse|databricks|Databricks',
+        'greenhouse|figma|Figma',
+        'greenhouse|notion|Notion',
+        'greenhouse|plaid|Plaid',
+        'greenhouse|coinbase|Coinbase',
+        'greenhouse|duolingo|Duolingo',
+        'greenhouse|instacart|Instacart',
+        'greenhouse|reddit|Reddit',
+        'greenhouse|robinhood|Robinhood',
+        'greenhouse|doordash|DoorDash',
+        'greenhouse|cloudflare|Cloudflare',
+        'greenhouse|pinterest|Pinterest',
+        'greenhouse|dropbox|Dropbox',
+        'greenhouse|brex|Brex',
+        'greenhouse|scaleai|Scale AI',
+        'greenhouse|gusto|Gusto',
+        'greenhouse|asana|Asana',
+        'greenhouse|grammarly|Grammarly',
+        'lever|spotify|Spotify',
+        'lever|palantir|Palantir',
+        'ashby|openai|OpenAI',
+        'ashby|ramp|Ramp',
+        'ashby|linear|Linear',
+      ];
+      document.getElementById('watchlist').value = defaults.join('\n');
+      toast('Watchlist reset to defaults (save to apply).');
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>

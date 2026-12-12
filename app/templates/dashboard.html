@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Hunter — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">JH</div>
+      <div>
+        <h1>Job Hunter</h1>
+        <p>AI internship & summer job tracker</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="/" class="active">Dashboard</a>
+      <a href="/profile">Profile</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h2>Command Center</h2>
+        <p>Discover matching roles, track deadlines, and manage your application pipeline.</p>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <span id="scanStatus" class="scan-status"><span class="dot" id="scanDot"></span><span id="scanStatusText">No scans yet</span></span>
+        <button class="btn btn-primary" id="runScanBtn" onclick="runScan()">
+          <span id="runScanBtnText">Run Discovery Scan</span>
+        </button>
+      </div>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">New Matches Today</div>
+        <div class="stat-value accent" id="statNewToday">0</div>
+        <div class="stat-sub">Fresh roles matched to your profile</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Upcoming Deadlines (7 Days)</div>
+        <div class="stat-value warn" id="statDeadlines">0</div>
+        <div class="stat-sub">Tracked roles closing soon</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Applied</div>
+        <div class="stat-value good" id="statApplied">0</div>
+        <div class="stat-sub">Applications submitted</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">In Progress</div>
+        <div class="stat-value" id="statInProgress">0</div>
+        <div class="stat-sub">Interviews + offers in pipeline</div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Upcoming Deadlines</h3>
+          <div class="panel-sub">Saved and high-match roles closing soon. Act on these first.</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="loadDeadlines()">Refresh</button>
+      </div>
+      <div class="panel-body">
+        <div id="deadlineStrip" class="deadline-strip">
+          <div class="muted" style="font-size:13px;">Loading deadlines...</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom: 20px;" id="scanLogPanel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Scan Activity</h3>
+          <div class="panel-sub">Live progress from the discovery engine (ATS boards + optional aggregators).</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" onclick="toggleScanLog()" id="toggleScanLogBtn">Hide</button>
+      </div>
+      <div class="panel-body" id="scanLogBody">
+        <div id="scanMeta" class="muted" style="font-size:12px; margin-bottom:8px;">No scan run yet.</div>
+        <div class="scan-log" id="scanLog">Ready. Click "Run Discovery Scan" to fetch real job listings from your configured ATS watchlist.</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">Job Pipeline</h3>
+          <div class="panel-sub">Review new matches, save promising roles, and track every application.</div>
+        </div>
+        <div class="filters">
+          <input class="input input-search" id="searchInput" placeholder="Search company, title, location..." oninput="debounceLoadJobs()" />
+          <select class="select" id="sortSelect" onchange="loadJobs()">
+            <option value="score_desc">Sort: Match score</option>
+            <option value="deadline_asc">Sort: Deadline (soonest)</option>
+            <option value="posted_desc">Sort: Date posted</option>
+            <option value="company_asc">Sort: Company</option>
+          </select>
+          <select class="select" id="modeFilter" onchange="loadJobs()">
+            <option value="">All work modes</option>
+            <option value="remote">Remote</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="onsite">On-site</option>
+          </select>
+          <select class="select" id="minScoreFilter" onchange="loadJobs()">
+            <option value="0">Any score</option>
+            <option value="70">Score 70+</option>
+            <option value="50">Score 50+</option>
+            <option value="80">Score 80+</option>
+          </select>
+        </div>
+      </div>
+      <div class="panel-body" style="padding-bottom: 0;">
+        <div class="tabs" id="tabs">
+          <button class="tab active" data-status="new" onclick="setTab('new', this)">New Matches <span class="count" id="count-new">0</span></button>
+          <button class="tab" data-status="saved" onclick="setTab('saved', this)">Saved <span class="count" id="count-saved">0</span></button>
+          <button class="tab" data-status="applied" onclick="setTab('applied', this)">Applied <span class="count" id="count-applied">0</span></button>
+          <button class="tab" data-status="interviewing" onclick="setTab('interviewing', this)">Interviewing <span class="count" id="count-interviewing">0</span></button>
+          <button class="tab" data-status="offer" onclick="setTab('offer', this)">Offer <span class="count" id="count-offer">0</span></button>
+          <button class="tab" data-status="rejected" onclick="setTab('rejected', this)">Rejected / Archived <span class="count" id="count-rejected">0</span></button>
+        </div>
+      </div>
+      <div id="jobsList" class="jobs-list">
+        <div class="empty-state"><h3>Loading...</h3><p>Fetching your jobs.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Job Detail Drawer -->
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="drawer">
+    <div class="drawer-header">
+      <div style="min-width:0;">
+        <div class="drawer-company" id="drawerCompany">Company</div>
+        <h3 class="drawer-title" id="drawerTitle">Job title</h3>
+        <div class="deadline-meta" id="drawerBadges" style="margin-top:10px;"></div>
+        <div class="drawer-actions">
+          <a class="btn btn-primary btn-sm" id="drawerApply" href="#" target="_blank" rel="noopener">Apply Now</a>
+          <select class="status-select" id="drawerStatus" style="width:auto; min-width:160px;" onchange="updateDrawerStatus(this.value)">
+            <option value="new">New</option>
+            <option value="saved">Saved</option>
+            <option value="applied">Applied</option>
+            <option value="interviewing">Interviewing</option>
+            <option value="offer">Offer</option>
+            <option value="rejected">Rejected</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closeDrawer()">Close</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <div class="kv">
+          <div class="k">Location</div><div class="v" id="drawerLocation"></div>
+          <div class="k">Work mode</div><div class="v" id="drawerWorkMode"></div>
+          <div class="k">Deadline</div><div class="v" id="drawerDeadline"></div>
+          <div class="k">Posted</div><div class="v" id="drawerPosted"></div>
+          <div class="k">Source</div><div class="v" id="drawerSource"></div>
+          <div class="k">Match score</div><div class="v" id="drawerScore"></div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Why It Fits</h4>
+        <ul class="bullet-list" id="drawerWhyFit"></ul>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Missing Keywords / Gaps</h4>
+        <div class="pill-list" id="drawerMissing"></div>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Tailored Resume Bullet Suggestions</h4>
+        <ul class="bullet-list" id="drawerBullets"></ul>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Notes</h4>
+        <textarea class="notes-area" id="drawerNotes" placeholder="Add notes: recruiter name, follow-up date, interview prep, etc."></textarea>
+        <div style="margin-top:10px; display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-sm" onclick="saveNotes()">Save notes</button>
+          <span class="muted" id="notesSaveStatus" style="font-size:12px;"></span>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h4>Full Job Description</h4>
+        <div class="desc-box" id="drawerDescription"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    let currentStatus = 'new';
+    let currentJobId = null;
+    let scanPoll = null;
+    let searchTimer = null;
+
+    function toast(msg, type='') {
+      const wrap = document.getElementById('toastWrap');
+      const el = document.createElement('div');
+      el.className = 'toast ' + (type || '');
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3500);
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function scoreBadge(score) {
+      if (score === null || score === undefined) return '<span class="score-pill score-none">—</span>';
+      const cls = score >= 75 ? 'score-high' : score >= 50 ? 'score-mid' : 'score-low';
+      return `<span class="score-pill ${cls}">${score}</span>`;
+    }
+
+    function workModeBadge(mode) {
+      const m = (mode || '').toLowerCase();
+      if (m === 'remote') return '<span class="badge badge-remote">Remote</span>';
+      if (m === 'hybrid') return '<span class="badge badge-hybrid">Hybrid</span>';
+      if (m === 'onsite') return '<span class="badge badge-onsite">On-site</span>';
+      return '<span class="badge badge-muted">Unknown</span>';
+    }
+
+    function deadlineBadge(job) {
+      if (job.is_rolling || !job.deadline_at) return '<span class="badge badge-rolling">Rolling — Apply ASAP</span>';
+      const days = job.days_left;
+      if (days === null || days === undefined) return `<span class="badge badge-ok">${escapeHtml(job.deadline_text || 'Deadline')}</span>`;
+      if (days < 0) return '<span class="badge badge-urgent">Closed</span>';
+      if (days <= 3) return `<span class="badge badge-urgent">${days}d left</span>`;
+      if (days <= 7) return `<span class="badge badge-soon">${days}d left</span>`;
+      return `<span class="badge badge-ok">${days}d left</span>`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleDateString(); } catch { return iso; }
+    }
+
+    async function api(url, opts={}) {
+      const res = await fetch(url, { headers: {'Content-Type': 'application/json'}, ...opts });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || 'Request failed');
+      return data;
+    }
+
+    async function loadStats() {
+      try {
+        const data = await api('/api/stats');
+        const s = data.stats;
+        document.getElementById('statNewToday').textContent = s.new_matches_today;
+        document.getElementById('statDeadlines').textContent = s.upcoming_deadlines_7d;
+        document.getElementById('statApplied').textContent = s.applied_count;
+        document.getElementById('statInProgress').textContent = (s.interviewing_count + s.offer_count);
+        document.getElementById('count-new').textContent = s.new_count;
+        document.getElementById('count-saved').textContent = s.saved_count;
+        document.getElementById('count-applied').textContent = s.applied_count;
+        document.getElementById('count-interviewing').textContent = s.interviewing_count;
+        document.getElementById('count-offer').textContent = s.offer_count;
+      } catch (e) { console.error(e); }
+    }
+
+    async function loadDeadlines() {
+      try {
+        const data = await api('/api/deadlines');
+        const el = document.getElementById('deadlineStrip');
+        if (!data.deadlines.length) {
+          el.innerHTML = '<div class="muted" style="font-size:13px;">No upcoming deadlines in the next 14 days. Run a scan or save jobs with deadlines.</div>';
+          return;
+        }
+        el.innerHTML = data.deadlines.map(j => `
+          <div class="deadline-card" onclick="openJob(${j.id})">
+            <div class="deadline-top">
+              <div style="min-width:0;">
+                <div class="deadline-company">${escapeHtml(j.company)}</div>
+                <div class="deadline-title">${escapeHtml(j.title)}</div>
+              </div>
+              ${scoreBadge(j.match_score)}
+            </div>
+            <div class="deadline-meta">
+              ${deadlineBadge(j)}
+              ${workModeBadge(j.work_mode)}
+            </div>
+            <div class="job-meta" style="margin-top:8px;">
+              <span>${escapeHtml(j.location || 'Location n/a')}</span>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        document.getElementById('deadlineStrip').innerHTML = '<div class="muted">Could not load deadlines.</div>';
+      }
+    }
+
+    function setTab(status, btn) {
+      currentStatus = status;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      loadJobs();
+    }
+
+    function debounceLoadJobs() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadJobs, 250);
+    }
+
+    async function loadJobs() {
+      const q = document.getElementById('searchInput').value.trim();
+      const sort = document.getElementById('sortSelect').value;
+      const workMode = document.getElementById('modeFilter').value;
+      const minScore = document.getElementById('minScoreFilter').value;
+      const params = new URLSearchParams({ status: currentStatus, q, sort, work_mode: workMode, min_score: minScore, limit: '200' });
+      const el = document.getElementById('jobsList');
+      el.innerHTML = '<div class="empty-state"><p>Loading jobs...</p></div>';
+      try {
+        const data = await api('/api/jobs?' + params.toString());
+        if (!data.jobs.length) {
+          el.innerHTML = `<div class="empty-state">
+            <h3>No jobs in this view</h3>
+            <p>${currentStatus === 'new' ? 'Run a discovery scan to find matching roles, or adjust your filters.' : 'Nothing here yet. Update a job status to move it into this pipeline stage.'}</p>
+          </div>`;
+          return;
+        }
+        el.innerHTML = data.jobs.map(j => `
+          <div class="job-row" onclick="openJob(${j.id})">
+            <div>
+              <div class="job-company">${escapeHtml(j.company)}</div>
+              <div class="job-title">${escapeHtml(j.title)}</div>
+              <div class="job-meta">
+                <span>${escapeHtml(j.location || 'Location n/a')}</span>
+                <span>${workModeBadge(j.work_mode)}</span>
+                <span class="badge badge-muted">${escapeHtml(j.source || 'source')}</span>
+              </div>
+            </div>
+            <div>
+              <div class="job-cell-label">Match</div>
+              ${scoreBadge(j.match_score)}
+            </div>
+            <div>
+              <div class="job-cell-label">Deadline</div>
+              ${deadlineBadge(j)}
+              <div class="muted" style="font-size:11px; margin-top:6px;">${escapeHtml(j.deadline_text || '')}</div>
+            </div>
+            <div>
+              <div class="job-cell-label">Posted</div>
+              <div style="font-size:13px;">${formatDate(j.posted_at)}</div>
+              <div class="muted" style="font-size:11px; margin-top:4px;">${j.salary_text ? escapeHtml(j.salary_text) : ''}</div>
+            </div>
+            <div onclick="event.stopPropagation()">
+              <div class="job-cell-label">Status</div>
+              <select class="status-select" onchange="updateStatus(${j.id}, this.value)">
+                ${statusOptions(j.status)}
+              </select>
+            </div>
+            <div onclick="event.stopPropagation()">
+              <a class="btn btn-sm btn-ghost" href="${escapeHtml(j.apply_url || j.canonical_url || '#')}" target="_blank" rel="noopener" style="width:100%; justify-content:center;">Apply ↗</a>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        el.innerHTML = `<div class="empty-state"><h3>Could not load jobs</h3><p>${escapeHtml(e.message)}</p></div>`;
+      }
+    }
+
+    function statusOptions(selected) {
+      const opts = [['new','New'],['saved','Saved'],['applied','Applied'],['interviewing','Interviewing'],['offer','Offer'],['rejected','Rejected'],['archived','Archived']];
+      return opts.map(([v,l]) => `<option value="${v}" ${v===selected?'selected':''}>${l}</option>`).join('');
+    }
+
+    async function updateStatus(jobId, status) {
+      try {
+        await api(`/api/jobs/${jobId}/status`, { method: 'PATCH', body: JSON.stringify({status}) });
+        toast('Status updated to ' + status, 'success');
+        await Promise.all([loadStats(), loadJobs(), loadDeadlines()]);
+        if (currentJobId === jobId) {
+          document.getElementById('drawerStatus').value = status;
+        }
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+
+    async function openJob(jobId) {
+      currentJobId = jobId;
+      try {
+        const data = await api(`/api/jobs/${jobId}`);
+        const j = data.job;
+        document.getElementById('drawerCompany').textContent = j.company || '';
+        document.getElementById('drawerTitle').textContent = j.title || '';
+        document.getElementById('drawerApply').href = j.apply_url || j.canonical_url || '#';
+        document.getElementById('drawerStatus').value = j.status || 'new';
+        document.getElementById('drawerLocation').textContent = j.location || '—';
+        document.getElementById('drawerWorkMode').textContent = j.work_mode || '—';
+        document.getElementById('drawerDeadline').textContent = j.deadline_text || (j.is_rolling ? 'Rolling — Apply ASAP' : '—');
+        document.getElementById('drawerPosted').textContent = formatDate(j.posted_at);
+        document.getElementById('drawerSource').textContent = j.source || '—';
+        document.getElementById('drawerScore').innerHTML = scoreBadge(j.match_score);
+        document.getElementById('drawerBadges').innerHTML = `${scoreBadge(j.match_score)} ${workModeBadge(j.work_mode)} ${deadlineBadge(j)}`;
+
+        const why = j.why_fit || [];
+        document.getElementById('drawerWhyFit').innerHTML = why.length ? why.map(x => `<li>${escapeHtml(x)}</li>`).join('') : '<li class="muted">No fit analysis yet. Run a scan after saving your profile.</li>';
+
+        const missing = j.missing_keywords || [];
+        document.getElementById('drawerMissing').innerHTML = missing.length ? missing.map(x => `<span class="pill">${escapeHtml(x)}</span>`).join('') : '<span class="muted" style="font-size:13px;">No major gaps detected.</span>';
+
+        const bullets = j.tailored_bullets || [];
+        document.getElementById('drawerBullets').innerHTML = bullets.length ? bullets.map(x => `<li>${escapeHtml(x)}</li>`).join('') : '<li class="muted">No suggestions yet.</li>';
+
+        document.getElementById('drawerNotes').value = j.notes || '';
+        document.getElementById('notesSaveStatus').textContent = '';
+        document.getElementById('drawerDescription').textContent = j.description || 'No description available.';
+
+        document.getElementById('drawerOverlay').classList.add('open');
+        document.getElementById('drawer').classList.add('open');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerOverlay').classList.remove('open');
+      document.getElementById('drawer').classList.remove('open');
+      currentJobId = null;
+    }
+
+    async function updateDrawerStatus(status) {
+      if (!currentJobId) return;
+      await updateStatus(currentJobId, status);
+    }
+
+    async function saveNotes() {
+      if (!currentJobId) return;
+      const notes = document.getElementById('drawerNotes').value;
+      try {
+        await api(`/api/jobs/${currentJobId}/notes`, { method: 'PATCH', body: JSON.stringify({notes}) });
+        document.getElementById('notesSaveStatus').textContent = 'Saved.';
+        toast('Notes saved', 'success');
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+
+    async function runScan() {
+      const btn = document.getElementById('runScanBtn');
+      const btnText = document.getElementById('runScanBtnText');
+      btn.disabled = true;
+      btnText.textContent = 'Scanning...';
+      setScanStatus('running', 'Scan running...');
+      try {
+        const data = await api('/api/scan', { method: 'POST', body: '{}' });
+        toast('Discovery scan started', 'success');
+        startScanPolling(data.scan_id);
+      } catch (e) {
+        toast(e.message, 'error');
+        btn.disabled = false;
+        btnText.textContent = 'Run Discovery Scan';
+        setScanStatus('error', 'Scan failed to start');
+      }
+    }
+
+    function setScanStatus(status, text) {
+      const dot = document.getElementById('scanDot');
+      dot.className = 'dot ' + (status || '');
+      document.getElementById('scanStatusText').textContent = text;
+    }
+
+    function startScanPolling(scanId) {
+      if (scanPoll) clearInterval(scanPoll);
+      const poll = async () => {
+        try {
+          const data = await api(`/api/scan/${scanId}`);
+          const s = data.scan;
+          renderScan(s);
+          if (s.status === 'success' || s.status === 'error') {
+            clearInterval(scanPoll);
+            scanPoll = null;
+            document.getElementById('runScanBtn').disabled = false;
+            document.getElementById('runScanBtnText').textContent = 'Run Discovery Scan';
+            setScanStatus(s.status, s.status === 'success' ? `Last scan: ${new Date(s.finished_at).toLocaleString()} (${s.new_matches} new matches)` : 'Scan failed');
+            await Promise.all([loadStats(), loadJobs(), loadDeadlines()]);
+            if (s.status === 'success') toast(`Scan complete: ${s.new_matches} new matches`, 'success');
+            else toast('Scan finished with errors', 'error');
+          }
+        } catch (e) { console.error(e); }
+      };
+      poll();
+      scanPoll = setInterval(poll, 2000);
+    }
+
+    function renderScan(s) {
+      if (!s) return;
+      setScanStatus(s.status, s.status === 'running' || s.status === 'queued' ? 'Scan running...' : (s.status === 'success' ? `Last scan: ${s.finished_at ? new Date(s.finished_at).toLocaleString() : ''}` : 'Scan error'));
+      document.getElementById('scanMeta').textContent = `Status: ${s.status} | Sources: ${s.sources_scanned} | Fetched: ${s.total_fetched} | New listings: ${s.new_jobs} | New matches: ${s.new_matches}`;
+      const log = document.getElementById('scanLog');
+      log.textContent = s.log_text || '(no log yet)';
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function loadLatestScan() {
+      try {
+        const data = await api('/api/scan/latest');
+        if (data.scan) {
+          renderScan(data.scan);
+          if (data.scan.status === 'running' || data.scan.status === 'queued') {
+            document.getElementById('runScanBtn').disabled = true;
+            document.getElementById('runScanBtnText').textContent = 'Scanning...';
+            startScanPolling(data.scan.id);
+          }
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    function toggleScanLog() {
+      const body = document.getElementById('scanLogBody');
+      const btn = document.getElementById('toggleScanLogBtn');
+      const hidden = body.style.display === 'none';
+      body.style.display = hidden ? 'block' : 'none';
+      btn.textContent = hidden ? 'Hide' : 'Show';
+    }
+
+    // initial load
+    loadStats();
+    loadDeadlines();
+    loadJobs();
+    loadLatestScan();
+    // refresh stats periodically
+    setInterval(loadStats, 30000);
+  </script>
+</body>
+</html>

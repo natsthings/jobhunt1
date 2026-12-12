@@ -18,6 +18,24 @@ load_dotenv(BASE_DIR / ".env")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # Mark any scans left in running/queued state (e.g. after a restart/crash) as interrupted.
+    try:
+        from sqlmodel import Session, select
+        from .db import engine
+        from .models import ScanLog
+        from datetime import datetime, timezone
+        with Session(engine) as session:
+            stale = session.exec(select(ScanLog).where(ScanLog.status.in_(["running", "queued"]))).all()
+            for s in stale:
+                s.status = "error"
+                s.finished_at = datetime.now(timezone.utc)
+                s.log_text = (s.log_text or "") + "\n[interrupted] Scan was interrupted by a server restart."
+                session.add(s)
+            if stale:
+                session.commit()
+    except Exception as e:
+        print(f"[startup] failed to clean stale scans: {e}")
+
     # optional background scheduler
     scheduler = None
     if settings.enable_background_scan:

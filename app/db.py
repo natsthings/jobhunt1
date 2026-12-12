@@ -6,6 +6,10 @@ from pathlib import Path
 
 # ensure data dir exists for sqlite
 db_url = settings.database_url
+# Render/Heroku-style postgres URLs use postgres:// but SQLAlchemy expects postgresql://
+if db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql://", 1)
+
 if db_url.startswith("sqlite"):
     # extract path
     path = db_url.replace("sqlite:///", "")
